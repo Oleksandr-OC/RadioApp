@@ -123,7 +123,7 @@
             volumeLabel.BackColor = Color.Gainsboro;
             volumeLabel.Font = new Font("Segoe UI", 10F);
             volumeLabel.ForeColor = Color.Fuchsia;
-            volumeLabel.Location = new Point(926, 26);
+            volumeLabel.Location = new Point(926, 23);
             volumeLabel.Name = "volumeLabel";
             volumeLabel.Size = new Size(87, 28);
             volumeLabel.TabIndex = 8;
