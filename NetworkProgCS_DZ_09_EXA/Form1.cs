@@ -24,6 +24,7 @@ namespace NetworkProgCS_DZ_09_EXA
         private int nextOffset;
         private bool hasNextPage;
         private readonly List<int> pageOffsets = new List<int> { 0 };
+        private readonly Dictionary<string, (int Page, List<int> Offsets, string Genre, string Country)> savedPages = new();
         private readonly Button previousPageButton = new Button();
         private readonly Button nextPageButton = new Button();
         private readonly Label pageLabel = new Label();
@@ -186,9 +187,10 @@ namespace NetworkProgCS_DZ_09_EXA
         {
             if (loading || closing)
                 return;
+            SaveStationPage();
             currentPage = page;
             currentGenre = navigation.Genre;
-            ResetStationPages();
+            RestoreStationPage();
             navigation.SelectPage(page);
             await LoadCurrentPage();
         }
@@ -321,6 +323,31 @@ namespace NetworkProgCS_DZ_09_EXA
             UpdatePageControls();
         }
 
+        private void SaveStationPage()
+        {
+            string country = (comboBox1.SelectedItem as CountryInfo)?.CountryCode ?? string.Empty;
+            savedPages[currentPage] = (stationPage, new List<int>(pageOffsets), currentGenre, country);
+        }
+
+        private void RestoreStationPage()
+        {
+            string country = (comboBox1.SelectedItem as CountryInfo)?.CountryCode ?? string.Empty;
+            if (!savedPages.TryGetValue(currentPage, out var saved) ||
+                !string.Equals(saved.Genre, currentGenre, StringComparison.OrdinalIgnoreCase) ||
+                (currentPage == "Countries" && !string.Equals(saved.Country, country, StringComparison.OrdinalIgnoreCase)))
+            {
+                ResetStationPages();
+                return;
+            }
+
+            stationPage = saved.Page;
+            pageOffsets.Clear();
+            pageOffsets.AddRange(saved.Offsets);
+            nextOffset = 0;
+            hasNextPage = false;
+            UpdatePageControls();
+        }
+
         private void ResetStationPages()
         {
             stationPage = 0;
@@ -390,6 +417,7 @@ namespace NetworkProgCS_DZ_09_EXA
                     string.Equals(item.Stationuuid, lastPlayedStation.Stationuuid, StringComparison.OrdinalIgnoreCase)) : -1;
                 if (index < 0)
                 {
+                    SaveStationPage();
                     currentPage = playbackPage;
                     currentGenre = playbackGenre;
                     navigation.SelectPage(currentPage);
