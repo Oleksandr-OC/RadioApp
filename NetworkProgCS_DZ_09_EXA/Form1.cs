@@ -471,11 +471,29 @@ namespace NetworkProgCS_DZ_09_EXA
             else controllerDiagnostics.Activate();
         }
 
+        private void ToggleCurrentFavorite()
+        {
+            if (lastPlayedStation == null || string.IsNullOrEmpty(PlaybackActions.CurrentStationId) ||
+                !string.Equals(lastPlayedStation.Stationuuid, PlaybackActions.CurrentStationId, StringComparison.OrdinalIgnoreCase))
+                return;
+
+            string id = lastPlayedStation.Stationuuid;
+            if (!favorites.SetFavorite(id, !favorites.Contains(id)))
+                return;
+
+            catalog.Remember(new[] { lastPlayedStation });
+            foreach (StationControl tile in itemsPanel.Controls.OfType<StationControl>())
+                tile.RefreshFavorite();
+            Station_FavoriteChanged();
+        }
+
         private async void Controller_CombinationDetected(int combination)
         {
             if (closing || switchingStation || (controllerDiagnostics != null && !controllerDiagnostics.IsDisposed)) return;
             if (combination == 2 || combination == 4)
                 await SwitchStation(combination == 2 ? 1 : -1);
+            else if (combination == 6)
+                ToggleCurrentFavorite();
             else if (combination == 5 || combination == 3)
             {
                 int change = combination == 5 ? -5 : 5;

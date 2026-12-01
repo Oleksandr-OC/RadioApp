@@ -145,6 +145,13 @@ namespace NetworkProgCS_DZ_09_EXA
             }
         }
 
+        public void RefreshFavorite()
+        {
+            favoriteCheckBox.CheckedChanged -= FavoriteCheckBox_CheckedChanged;
+            favoriteCheckBox.Checked = favorites.Contains(station.Stationuuid);
+            favoriteCheckBox.CheckedChanged += FavoriteCheckBox_CheckedChanged;
+        }
+
         private void FavoriteCheckBox_CheckedChanged(object? sender, EventArgs e)
         {
             if (!favorites.SetFavorite(station.Stationuuid, favoriteCheckBox.Checked))
