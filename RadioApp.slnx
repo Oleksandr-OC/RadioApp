@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="NetworkProgCS_DZ_09_EXA/NetworkProgCS_DZ_09_EXA.csproj" />
+  <Project Path="RadioBrowserLibrary/RadioBrowserLibrary.csproj" Id="eff16b6b-4718-4204-a153-0b0831f8c869" />
+  <Project Path="RadioPlaybackLibrary/RadioPlaybackLibrary.csproj" />
+  <Project Path="Utility/Utility.csproj" Id="b5d07807-ad14-446e-8aa3-06b7fa651d30" />
+</Solution>
