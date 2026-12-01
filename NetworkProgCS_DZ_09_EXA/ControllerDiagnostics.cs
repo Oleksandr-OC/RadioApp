@@ -1,25 +1,17 @@
 namespace NetworkProgCS_DZ_09_EXA
 {
-    internal class ControllerDiagnostics : Form
+    internal partial class ControllerDiagnostics : Form
     {
-        private readonly ExternalRadioController controller;
-        private readonly ComboBox devices = new ComboBox();
-        private readonly Label status = new Label();
-        private readonly Label last = new Label();
+        private readonly ExternalRadioController controller = null!;
 
-        public ControllerDiagnostics(ExternalRadioController externalController)
+        public ControllerDiagnostics()
+        {
+            InitializeComponent();
+        }
+
+        public ControllerDiagnostics(ExternalRadioController externalController) : this()
         {
             controller = externalController;
-            Text = "USB controller diagnostics";
-            Size = new Size(850, 300);
-            StartPosition = FormStartPosition.CenterParent;
-            devices.SetBounds(15, 20, 790, 30);
-            devices.DropDownStyle = ComboBoxStyle.DropDownList;
-            Button refresh = new Button { Text = "Refresh devices", Location = new Point(15, 65), AutoSize = true };
-            Button select = new Button { Text = "Use selected device", Location = new Point(160, 65), AutoSize = true };
-            status.SetBounds(15, 115, 790, 45);
-            last.SetBounds(15, 165, 790, 70);
-            Controls.AddRange(new Control[] { devices, refresh, select, status, last });
             refresh.Click += (sender, e) => RefreshDevices();
             select.Click += (sender, e) => { if (devices.SelectedItem is string name) controller.SelectDevice(name); };
             controller.Changed += UpdateStatus;

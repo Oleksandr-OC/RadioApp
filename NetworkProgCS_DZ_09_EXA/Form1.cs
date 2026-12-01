@@ -25,9 +25,6 @@ namespace NetworkProgCS_DZ_09_EXA
         private bool hasNextPage;
         private readonly List<int> pageOffsets = new List<int> { 0 };
         private readonly Dictionary<string, (int Page, List<int> Offsets, string Genre, string Country)> savedPages = new();
-        private readonly Button previousPageButton = new Button();
-        private readonly Button nextPageButton = new Button();
-        private readonly Label pageLabel = new Label();
         private List<StationInfo> visibleStations = new List<StationInfo>();
         private string playbackPage = string.Empty;
         private string playbackGenre = string.Empty;
@@ -49,34 +46,9 @@ namespace NetworkProgCS_DZ_09_EXA
             navigation.PageSelected += Navigation_PageSelected;
             navigation.SearchRequested += Navigation_SearchRequested;
             PlaybackActions.StationStarted += PlaybackActions_StationStarted;
-            labelStationName.Width = 280;
-            Button controllerButton = new Button { Text = "USB", Location = new Point(790, 88), Size = new Size(100, 33) };
             controllerButton.Click += ControllerButton_Click;
-            Controls.Add(controllerButton);
-            ClientSize = new Size(ClientSize.Width, ClientSize.Height + 50);
-            scheduleControl.Top += 50;
-            foreach (Button button in new[] { previousPageButton, nextPageButton })
-            {
-                button.FlatStyle = FlatStyle.Flat;
-                button.FlatAppearance.BorderSize = 0;
-                button.FlatAppearance.MouseOverBackColor = Color.FromArgb(55, 155, 175);
-                button.FlatAppearance.MouseDownBackColor = Color.FromArgb(35, 110, 130);
-                button.BackColor = Color.FromArgb(45, 135, 155);
-                button.ForeColor = Color.White;
-                button.UseVisualStyleBackColor = false;
-            }
-            previousPageButton.Text = "< Previous";
-            previousPageButton.SetBounds(350, 745, 140, 38);
-            previousPageButton.Click += PreviousPageButton_Click;
-            nextPageButton.Text = "Next >";
-            nextPageButton.SetBounds(660, 745, 140, 38);
-            nextPageButton.Click += NextPageButton_Click;
-            pageLabel.SetBounds(500, 750, 150, 30);
-            pageLabel.ForeColor = Color.WhiteSmoke;
-            pageLabel.TextAlign = ContentAlignment.MiddleCenter;
-            Controls.Add(previousPageButton);
-            Controls.Add(nextPageButton);
-            Controls.Add(pageLabel);
+            previousPageDesigner.Click += PreviousPageButton_Click;
+            nextPageDesigner.Click += NextPageButton_Click;
             UpdatePageControls();
         }
 
@@ -360,11 +332,11 @@ namespace NetworkProgCS_DZ_09_EXA
 
         private void UpdatePageControls()
         {
-            pageLabel.Text = $"Page {stationPage + 1}";
-            previousPageButton.Enabled = !loading && stationPage > 0;
-            nextPageButton.Enabled = !loading && hasNextPage;
-            previousPageButton.BackColor = previousPageButton.Enabled ? Color.FromArgb(45, 135, 155) : Color.FromArgb(38, 52, 68);
-            nextPageButton.BackColor = nextPageButton.Enabled ? Color.FromArgb(45, 135, 155) : Color.FromArgb(38, 52, 68);
+            pageLabelDesigner.Text = $"Page {stationPage + 1}";
+            previousPageDesigner.Enabled = !loading && stationPage > 0;
+            nextPageDesigner.Enabled = !loading && hasNextPage;
+            previousPageDesigner.BackColor = previousPageDesigner.Enabled ? Color.FromArgb(45, 135, 155) : Color.FromArgb(38, 52, 68);
+            nextPageDesigner.BackColor = nextPageDesigner.Enabled ? Color.FromArgb(45, 135, 155) : Color.FromArgb(38, 52, 68);
         }
 
         private async void PreviousPageButton_Click(object? sender, EventArgs e)
@@ -542,5 +514,6 @@ namespace NetworkProgCS_DZ_09_EXA
             radioPlayback.SetVolumeLevel(volumeTrackBar.Value / 100.0);
             volumeLabel.Text = $"Vol: {volumeTrackBar.Value}%";
         }
+
     }
 }
