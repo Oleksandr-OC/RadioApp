@@ -97,7 +97,7 @@ namespace NetworkProgCS_DZ_09_EXA
                 comboBox1.Items.Add(item);
             }
 
-            int startIndex = countries.FindIndex(c => string.Equals(c.CountryCode, "ua", StringComparison.OrdinalIgnoreCase));
+            int startIndex = countries.FindIndex(c => string.Equals(c.CountryCode, "de", StringComparison.OrdinalIgnoreCase));
             startIndex = startIndex >= 0 ? startIndex : 0;
             comboBox1.SelectedIndex = startIndex;
         }

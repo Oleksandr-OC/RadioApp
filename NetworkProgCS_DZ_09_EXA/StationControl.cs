@@ -1,4 +1,4 @@
-﻿using NetworkProgCS_DZ_09_EXA.RadioBrowserLibrary;
+using NetworkProgCS_DZ_09_EXA.RadioBrowserLibrary;
 using NetworkProgCS_DZ_09_EXA.RadioPlaybackLibrary;
 using System;
 using System.Collections.Generic;
@@ -90,11 +90,30 @@ namespace NetworkProgCS_DZ_09_EXA
             }
         }
 
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            if (station != null)
+                RefreshPlaybackState();
+        }
+
+        protected override void OnVisibleChanged(EventArgs e)
+        {
+            base.OnVisibleChanged(e);
+            if (station != null && Visible && IsHandleCreated)
+                RefreshPlaybackState();
+        }
+
+        private void RefreshPlaybackState()
+        {
+            UpdateState(string.IsNullOrEmpty(PlaybackActions.CurrentStationId) ? PlayState.Pause : PlayState.Play,
+                PlaybackActions.CurrentStationId);
+        }
+
         private void StationControl_Load(object sender, EventArgs e)
         {
             Init();
-            UpdateState(string.IsNullOrEmpty(PlaybackActions.CurrentStationId) ? PlayState.Pause : PlayState.Play,
-                PlaybackActions.CurrentStationId);
+            RefreshPlaybackState();
         }
 
         private void Init()

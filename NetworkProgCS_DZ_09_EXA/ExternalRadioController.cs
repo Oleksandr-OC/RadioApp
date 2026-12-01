@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
+using System.Text.Json;
 
 namespace NetworkProgCS_DZ_09_EXA
 {
@@ -14,6 +15,8 @@ namespace NetworkProgCS_DZ_09_EXA
         private const uint DeviceNotify = 0x00002000;
         private const uint Remove = 0x00000001;
         private readonly IntPtr window;
+        private static readonly string settingsFile = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "App_511_Radio", "controller.json");
         private int buttons;
         private int combination;
         private string selectedDevice = string.Empty;
@@ -29,6 +32,7 @@ namespace NetworkProgCS_DZ_09_EXA
         public ExternalRadioController(IntPtr windowHandle)
         {
             window = windowHandle;
+            selectedDevice = LoadSelectedDevice();
             RawInputDevice device = new RawInputDevice 
             { 
                 UsagePage = 1, Usage = 6, Flags = InputSink | DeviceNotify, Target = window 
@@ -40,8 +44,38 @@ namespace NetworkProgCS_DZ_09_EXA
         public void SelectDevice(string name)
         {
             selectedDevice = name;
+            SaveSelectedDevice();
             selectedHandle = IntPtr.Zero;
             Reset();
+        }
+
+        private static string LoadSelectedDevice()
+        {
+            try
+            {
+                if (!File.Exists(settingsFile))
+                    return string.Empty;
+                return JsonSerializer.Deserialize<string>(File.ReadAllText(settingsFile)) ?? string.Empty;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Could not load controller selection: " + ex.Message);
+                return string.Empty;
+            }
+        }
+
+        private void SaveSelectedDevice()
+        {
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(settingsFile)!);
+                File.WriteAllText(settingsFile + ".tmp", JsonSerializer.Serialize(selectedDevice));
+                File.Move(settingsFile + ".tmp", settingsFile, true);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Could not save controller selection: " + ex.Message);
+            }
         }
 
         public List<string> GetDevices()
