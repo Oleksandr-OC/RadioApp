@@ -1,4 +1,4 @@
-﻿using NetworkProgCS_DZ_09_EXA.RadioBrowserLibrary;
+using NetworkProgCS_DZ_09_EXA.RadioBrowserLibrary;
 using NetworkProgCS_DZ_09_EXA.RadioPlaybackLibrary;
 
 namespace NetworkProgCS_DZ_09_EXA
@@ -16,6 +16,9 @@ namespace NetworkProgCS_DZ_09_EXA
         private bool loading;
         private bool closing;
         private bool canClose;
+        private ExternalRadioController? externalController;
+        private StationInfo? lastPlayedStation;
+        private ControllerDiagnostics? controllerDiagnostics;
 
         public Form1()
         {
@@ -29,6 +32,10 @@ namespace NetworkProgCS_DZ_09_EXA
             navigation.PageSelected += Navigation_PageSelected;
             navigation.SearchRequested += Navigation_SearchRequested;
             PlaybackActions.StationStarted += PlaybackActions_StationStarted;
+            labelStationName.Width = 280;
+            Button controllerButton = new Button { Text = "USB", Location = new Point(790, 88), Size = new Size(100, 33) };
+            controllerButton.Click += ControllerButton_Click;
+            Controls.Add(controllerButton);
         }
 
         private async void button2_Click(object sender, EventArgs e)
@@ -38,6 +45,15 @@ namespace NetworkProgCS_DZ_09_EXA
 
         private async void Form1_Load(object sender, EventArgs e)
         {
+            try
+            {
+                externalController = new ExternalRadioController(Handle);
+                externalController.CombinationDetected += Controller_CombinationDetected;
+            }
+            catch (System.ComponentModel.Win32Exception ex)
+            {
+                MessageBox.Show("USB controller registration failed: " + ex.Message);
+            }
             await LoadData();
         }
 
@@ -183,6 +199,7 @@ namespace NetworkProgCS_DZ_09_EXA
 
         private void PlaybackActions_StationStarted(StationInfo station)
         {
+            lastPlayedStation = station;
             catalog.Remember(new[] { station });
             recent.Add(station.Stationuuid);
             if (!closing && !loading && currentPage == "Last 10")
@@ -247,6 +264,9 @@ namespace NetworkProgCS_DZ_09_EXA
             closing = true;
             Enabled = false;
             scheduleControl.Cancel();
+            controllerDiagnostics?.Close();
+            externalController?.Dispose();
+            externalController = null;
             await PlaybackActions.ShutdownAsync();
             PlaybackActions.StationStarted -= PlaybackActions_StationStarted;
             canClose = true;
@@ -254,6 +274,41 @@ namespace NetworkProgCS_DZ_09_EXA
         }
 
 
+
+        protected override void WndProc(ref Message m)
+        {
+            externalController?.ProcessMessage(ref m);
+            base.WndProc(ref m);
+        }
+
+        private void ControllerButton_Click(object? sender, EventArgs e)
+        {
+            if (externalController == null) return;
+            if (controllerDiagnostics == null || controllerDiagnostics.IsDisposed)
+            {
+                controllerDiagnostics = new ControllerDiagnostics(externalController);
+                controllerDiagnostics.Show(this);
+            }
+            else controllerDiagnostics.Activate();
+        }
+
+        private async void Controller_CombinationDetected(int combination)
+        {
+            if (closing || (controllerDiagnostics != null && !controllerDiagnostics.IsDisposed)) return;
+            if (combination == 5 || combination == 3)
+            {
+                int change = combination == 5 ? -5 : 5;
+                volumeTrackBar.Value = Math.Clamp(volumeTrackBar.Value + change, volumeTrackBar.Minimum, volumeTrackBar.Maximum);
+                trackBar1_Scroll(volumeTrackBar, EventArgs.Empty);
+            }
+            else if (combination == 9)
+            {
+                if (!string.IsNullOrEmpty(PlaybackActions.CurrentStationId))
+                    await PlaybackActions.StopAsync();
+                else if (lastPlayedStation != null)
+                    await PlaybackActions.PlayAsync(lastPlayedStation);
+            }
+        }
 
         private void trackBar1_Scroll(object sender, EventArgs e)
         {
