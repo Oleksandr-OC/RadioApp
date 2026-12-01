@@ -1,7 +1,39 @@
-﻿namespace NetworkProgCS_DZ_09_EXA.RadioBrowserLibrary;
+namespace NetworkProgCS_DZ_09_EXA.RadioBrowserLibrary;
 
 public partial class RadioBrowser
 {
+    public async Task<(List<StationInfo> Stations, int NextOffset, bool HasMore)> GetStationsPage(
+        string countryCode, int offset, int pageSize, string genre = "")
+    {
+        List<StationInfo> page = new List<StationInfo>();
+        HashSet<string> ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        int nextOffset = offset;
+        const int batchSize = 25;
+
+        while (true)
+        {
+            string url = ServerUrl + RadioUrl.Format + "/stations/search?countrycode=" +
+                Uri.EscapeDataString(countryCode.ToLowerInvariant()) + $"&offset={offset}&limit={batchSize}&order=name";
+            if (!string.IsNullOrWhiteSpace(genre))
+                url += "&tag=" + Uri.EscapeDataString(genre.Trim());
+            string data = await httpClient.GetStringAsync(url);
+            List<StationInfo> batch = NetworkProgCS_DZ_09_EXA.Utility.JsonHelper.Deserialize<List<StationInfo>>(data) ?? new();
+            foreach (StationInfo station in batch)
+            {
+                offset++;
+                if (!Guid.TryParse(station.Stationuuid, out Guid uuid) ||
+                    !ids.Add(uuid.ToString()) || FilterBlockedStationsByName(new List<StationInfo> { station }).Count == 0)
+                    continue;
+                if (page.Count == pageSize)
+                    return (page, nextOffset, true);
+                page.Add(station);
+                nextOffset = offset;
+            }
+            if (batch.Count < batchSize)
+                return (page, offset, false);
+        }
+    }
+
     public async Task<List<StationInfo>> GetStationsByIds(List<string> stationIds)
     {
 

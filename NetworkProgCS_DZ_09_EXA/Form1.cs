@@ -19,6 +19,22 @@ namespace NetworkProgCS_DZ_09_EXA
         private ExternalRadioController? externalController;
         private StationInfo? lastPlayedStation;
         private ControllerDiagnostics? controllerDiagnostics;
+        private const int pageSize = 12;
+        private int stationPage;
+        private int nextOffset;
+        private bool hasNextPage;
+        private readonly List<int> pageOffsets = new List<int> { 0 };
+        private readonly Button previousPageButton = new Button();
+        private readonly Button nextPageButton = new Button();
+        private readonly Label pageLabel = new Label();
+        private List<StationInfo> visibleStations = new List<StationInfo>();
+        private string playbackPage = string.Empty;
+        private string playbackGenre = string.Empty;
+        private string playbackCountry = string.Empty;
+        private int playbackStationPage;
+        private List<int> playbackPageOffsets = new List<int>();
+        private bool pageLoadSucceeded;
+        private bool switchingStation;
 
         public Form1()
         {
@@ -36,6 +52,31 @@ namespace NetworkProgCS_DZ_09_EXA
             Button controllerButton = new Button { Text = "USB", Location = new Point(790, 88), Size = new Size(100, 33) };
             controllerButton.Click += ControllerButton_Click;
             Controls.Add(controllerButton);
+            ClientSize = new Size(ClientSize.Width, ClientSize.Height + 50);
+            scheduleControl.Top += 50;
+            foreach (Button button in new[] { previousPageButton, nextPageButton })
+            {
+                button.FlatStyle = FlatStyle.Flat;
+                button.FlatAppearance.BorderSize = 0;
+                button.FlatAppearance.MouseOverBackColor = Color.FromArgb(55, 155, 175);
+                button.FlatAppearance.MouseDownBackColor = Color.FromArgb(35, 110, 130);
+                button.BackColor = Color.FromArgb(45, 135, 155);
+                button.ForeColor = Color.White;
+                button.UseVisualStyleBackColor = false;
+            }
+            previousPageButton.Text = "< Previous";
+            previousPageButton.SetBounds(350, 745, 140, 38);
+            previousPageButton.Click += PreviousPageButton_Click;
+            nextPageButton.Text = "Next >";
+            nextPageButton.SetBounds(660, 745, 140, 38);
+            nextPageButton.Click += NextPageButton_Click;
+            pageLabel.SetBounds(500, 750, 150, 30);
+            pageLabel.ForeColor = Color.WhiteSmoke;
+            pageLabel.TextAlign = ContentAlignment.MiddleCenter;
+            Controls.Add(previousPageButton);
+            Controls.Add(nextPageButton);
+            Controls.Add(pageLabel);
+            UpdatePageControls();
         }
 
         private async void button2_Click(object sender, EventArgs e)
@@ -109,22 +150,26 @@ namespace NetworkProgCS_DZ_09_EXA
             if (comboBox1.SelectedItem is CountryInfo countryInfo)
             {
                 string countryCode = countryInfo.CountryCode.ToLower();
+                ResetStationPages();
                 await LoadStationsData(countryCode);
             }
         }
 
         private async Task LoadStationsData(string countryCode)
         {
+            pageLoadSucceeded = false;
             SetLoading(true);
             labelStationName.Text = "Loading stations...";
             try
             {
-                List<StationInfo> stations = await radioBrowser.GetStations(countryCode, 0, 100, currentGenre);
-                stations = stations ?? new List<StationInfo>();
+                var result = await radioBrowser.GetStationsPage(countryCode, pageOffsets[stationPage], pageSize, currentGenre);
+                List<StationInfo> stations = result.Stations;
+                nextOffset = result.NextOffset;
+                hasNextPage = result.HasMore;
                 if (IsDisposed || closing)
                     return;
-                catalog.Remember(stations);
                 FillItemsPanel(stations);
+                pageLoadSucceeded = true;
             }
             catch (Exception ex)
             {
@@ -142,6 +187,8 @@ namespace NetworkProgCS_DZ_09_EXA
             if (loading || closing)
                 return;
             currentPage = page;
+            currentGenre = navigation.Genre;
+            ResetStationPages();
             navigation.SelectPage(page);
             await LoadCurrentPage();
         }
@@ -150,12 +197,14 @@ namespace NetworkProgCS_DZ_09_EXA
         {
             if (loading || closing)
                 return;
+            currentGenre = navigation.Genre;
+            ResetStationPages();
             await LoadCurrentPage();
         }
 
         private async Task LoadCurrentPage()
         {
-            currentGenre = navigation.Genre;
+            pageLoadSucceeded = false;
             if (currentPage == "Countries")
             {
                 if (comboBox1.SelectedItem is CountryInfo country)
@@ -175,7 +224,10 @@ namespace NetworkProgCS_DZ_09_EXA
                 List<string> ids = currentPage == "Favorites" ? favorites.GetIds() : recent.GetIds();
                 await catalog.LoadAsync(radioBrowser, ids);
                 if (!IsDisposed && !closing)
+                {
                     ShowSavedStations();
+                    pageLoadSucceeded = true;
+                }
             }
             catch (Exception ex)
             {
@@ -194,12 +246,24 @@ namespace NetworkProgCS_DZ_09_EXA
         private void ShowSavedStations()
         {
             List<string> ids = currentPage == "Favorites" ? favorites.GetIds() : recent.GetIds();
-            FillItemsPanel(StationFilter.ByGenre(catalog.GetStations(ids), currentGenre));
+            List<StationInfo> stations = StationFilter.ByGenre(catalog.GetStations(ids), currentGenre);
+            int lastPage = Math.Max(0, (stations.Count - 1) / pageSize);
+            stationPage = Math.Min(stationPage, lastPage);
+            hasNextPage = stationPage < lastPage;
+            FillItemsPanel(stations.Skip(stationPage * pageSize).Take(pageSize).ToList());
         }
 
         private void PlaybackActions_StationStarted(StationInfo station)
         {
             lastPlayedStation = station;
+            if (visibleStations.Any(item => string.Equals(item.Stationuuid, station.Stationuuid, StringComparison.OrdinalIgnoreCase)))
+            {
+                playbackPage = currentPage;
+                playbackGenre = currentGenre;
+                playbackCountry = (comboBox1.SelectedItem as CountryInfo)?.CountryCode ?? string.Empty;
+                playbackStationPage = stationPage;
+                playbackPageOffsets = new List<int>(pageOffsets);
+            }
             catalog.Remember(new[] { station });
             recent.Add(station.Stationuuid);
             if (!closing && !loading && currentPage == "Last 10")
@@ -231,10 +295,12 @@ namespace NetworkProgCS_DZ_09_EXA
             navigation.Enabled = !value;
             comboBox1.Enabled = !value && currentPage == "Countries";
             itemsPanel.Enabled = !value;
+            UpdatePageControls();
         }
 
         private void FillItemsPanel(List<StationInfo> stations)
         {
+            visibleStations = stations;
             itemsPanel.SuspendLayout();
             while (itemsPanel.Controls.Count > 0)
             {
@@ -245,12 +311,125 @@ namespace NetworkProgCS_DZ_09_EXA
             foreach (var item in stations)
             {
                 StationControl tile = new StationControl(item, favorites);
-                tile.FavoriteChanged += Station_FavoriteChanged;
+                tile.FavoriteChanged += () => { catalog.Remember(new[] { item }); Station_FavoriteChanged(); };
                 itemsPanel.Controls.Add(tile);
             }
             itemsPanel.ResumeLayout();
             scheduleControl.SetStations(stations);
             labelStationName.Text = stations.Count > 0 ? currentPage + " (" + stations.Count + ")" : "No stations found";
+            itemsPanel.AutoScrollPosition = Point.Empty;
+            UpdatePageControls();
+        }
+
+        private void ResetStationPages()
+        {
+            stationPage = 0;
+            nextOffset = 0;
+            hasNextPage = false;
+            pageOffsets.Clear();
+            pageOffsets.Add(0);
+            UpdatePageControls();
+        }
+
+        private void UpdatePageControls()
+        {
+            pageLabel.Text = $"Page {stationPage + 1}";
+            previousPageButton.Enabled = !loading && stationPage > 0;
+            nextPageButton.Enabled = !loading && hasNextPage;
+            previousPageButton.BackColor = previousPageButton.Enabled ? Color.FromArgb(45, 135, 155) : Color.FromArgb(38, 52, 68);
+            nextPageButton.BackColor = nextPageButton.Enabled ? Color.FromArgb(45, 135, 155) : Color.FromArgb(38, 52, 68);
+        }
+
+        private async void PreviousPageButton_Click(object? sender, EventArgs e)
+        {
+            await ChangeStationPage(-1);
+        }
+
+        private async void NextPageButton_Click(object? sender, EventArgs e)
+        {
+            await ChangeStationPage(1);
+        }
+
+        private async Task<bool> ChangeStationPage(int direction)
+        {
+            if (loading || closing || (direction < 0 && stationPage == 0) || (direction > 0 && !hasNextPage))
+                return false;
+            int previousPage = stationPage;
+            if (direction > 0 && currentPage == "Countries")
+            {
+                if (pageOffsets.Count > stationPage + 1)
+                    pageOffsets.RemoveRange(stationPage + 1, pageOffsets.Count - stationPage - 1);
+                pageOffsets.Add(nextOffset);
+            }
+            stationPage += direction;
+            await LoadCurrentPage();
+            if (!pageLoadSucceeded)
+            {
+                stationPage = previousPage;
+                if (!closing && !IsDisposed)
+                {
+                    labelStationName.Text = visibleStations.Count > 0 ? currentPage + " (" + visibleStations.Count + ")" : "No stations found";
+                    UpdatePageControls();
+                }
+                return false;
+            }
+            return true;
+        }
+
+        private async Task SwitchStation(int direction)
+        {
+            if (lastPlayedStation == null || playbackPage.Length == 0 || switchingStation || loading || closing)
+                return;
+            switchingStation = true;
+            try
+            {
+                string country = (comboBox1.SelectedItem as CountryInfo)?.CountryCode ?? string.Empty;
+                bool sameView = currentPage == playbackPage && currentGenre == playbackGenre &&
+                    (currentPage != "Countries" || string.Equals(country, playbackCountry, StringComparison.OrdinalIgnoreCase));
+                int index = sameView ? visibleStations.FindIndex(item =>
+                    string.Equals(item.Stationuuid, lastPlayedStation.Stationuuid, StringComparison.OrdinalIgnoreCase)) : -1;
+                if (index < 0)
+                {
+                    currentPage = playbackPage;
+                    currentGenre = playbackGenre;
+                    navigation.SelectPage(currentPage);
+                    navigation.SetGenre(currentGenre);
+                    if (currentPage == "Countries")
+                    {
+                        int countryIndex = -1;
+                        for (int i = 0; i < comboBox1.Items.Count; i++)
+                            if (comboBox1.Items[i] is CountryInfo item && string.Equals(item.CountryCode, playbackCountry, StringComparison.OrdinalIgnoreCase))
+                            {
+                                countryIndex = i;
+                                break;
+                            }
+                        if (countryIndex < 0) return;
+                        initializing = true;
+                        comboBox1.SelectedIndex = countryIndex;
+                        initializing = false;
+                    }
+                    stationPage = playbackStationPage;
+                    pageOffsets.Clear();
+                    pageOffsets.AddRange(playbackPageOffsets);
+                    await LoadCurrentPage();
+                    if (!pageLoadSucceeded || closing || IsDisposed) return;
+                    index = visibleStations.FindIndex(item =>
+                        string.Equals(item.Stationuuid, lastPlayedStation.Stationuuid, StringComparison.OrdinalIgnoreCase));
+                    if (index < 0) return;
+                }
+                int target = index + direction;
+                if (target < 0 || target >= visibleStations.Count)
+                {
+                    if (!await ChangeStationPage(direction) || closing || IsDisposed) return;
+                    target = direction > 0 ? 0 : visibleStations.Count - 1;
+                }
+                if (target >= 0 && target < visibleStations.Count)
+                    await PlaybackActions.PlayAsync(visibleStations[target]);
+            }
+            finally
+            {
+                switchingStation = false;
+            }
         }
 
         protected override async void OnFormClosing(FormClosingEventArgs e)
@@ -294,8 +473,10 @@ namespace NetworkProgCS_DZ_09_EXA
 
         private async void Controller_CombinationDetected(int combination)
         {
-            if (closing || (controllerDiagnostics != null && !controllerDiagnostics.IsDisposed)) return;
-            if (combination == 5 || combination == 3)
+            if (closing || switchingStation || (controllerDiagnostics != null && !controllerDiagnostics.IsDisposed)) return;
+            if (combination == 2 || combination == 4)
+                await SwitchStation(combination == 2 ? 1 : -1);
+            else if (combination == 5 || combination == 3)
             {
                 int change = combination == 5 ? -5 : 5;
                 volumeTrackBar.Value = Math.Clamp(volumeTrackBar.Value + change, volumeTrackBar.Minimum, volumeTrackBar.Maximum);

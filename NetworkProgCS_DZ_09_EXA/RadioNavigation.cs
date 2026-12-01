@@ -1,4 +1,4 @@
-﻿namespace NetworkProgCS_DZ_09_EXA
+namespace NetworkProgCS_DZ_09_EXA
 {
     internal partial class RadioNavigation : UserControl
     {
@@ -32,6 +32,11 @@
         private void searchButton_Click(object? sender, EventArgs e)
         {
             SearchRequested?.Invoke();
+        }
+
+        public void SetGenre(string genre)
+        {
+            genreBox.Text = string.IsNullOrEmpty(genre) ? "All genres" : genre;
         }
 
         public void SelectPage(string page)
